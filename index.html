@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Control de paso por foto</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light;--ink:#231a13;--soft:#6a5442;--bg:#f3e6d6;--panel:#fffaf3;--line:#d9bfa3;--sea:#0f5c86;--y:#f7c600;--red:#b3261e}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+h1,h2,p{margin:0}h1{font-size:30px;line-height:1.1}h2{font-size:21px;line-height:1.2}
+.in{max-width:720px;margin:auto;padding:18px 16px}
+header{background:var(--sea);color:#fff}header p{margin-top:6px}
+button,input,select{font:inherit;min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;width:100%}
+button{font-weight:700;cursor:pointer}button:disabled{opacity:.5}:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.big{min-height:76px;font-size:23px;background:var(--y);border-color:var(--y);color:#1b1a1c}.dk{background:#1b1a1c;color:#fff;border-color:#1b1a1c}
+.g{display:grid;gap:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.w{grid-column:1/-1}
+label{display:grid;gap:4px;font-size:15px}.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px}
+#al{padding:16px;border-radius:10px;background:#1b1a1c;color:#fff}#al.near{background:var(--y);color:#1b1a1c}#al.pass{background:#14538f}
+#map{height:320px;border-radius:10px;border:1px solid var(--line);z-index:0}
+#cam{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column}#cam video{flex:1;min-height:0;width:100%;object-fit:contain}
+#cam div{display:flex;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+#pv{width:100%;border-radius:8px;background:#000;max-height:380px;object-fit:contain}
+article{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px}article pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.s{color:var(--soft);font-size:15px}summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}
+.fi{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}.pick{display:flex;align-items:center;justify-content:center;min-height:48px;border:1px solid var(--line);border-radius:8px;font-weight:700;font-size:17px;cursor:pointer;background:var(--panel)}
+</style></head><body>
+<header><div class="in"><h1>Control de paso por foto</h1><p id="st" aria-live="polite">Prueba. Escriba los datos de este celular para empezar.</p></div></header>
+<main class="in g">
+<form id="setup" class="card"><h2>Este celular</h2>
+<div class="two"><label class="w" for="rol">¿Qué es?<select id="rol"><option value="1">Patrulla 1</option><option value="2">Patrulla 2</option><option value="3">Patrulla 3</option><option value="4">Patrulla 4</option><option value="0">Camión de prueba (envía su GPS)</option></select></label>
+<label class="w" for="pt" id="lpt">Nombre de su punto<input id="pt" maxlength="40" placeholder="Por ejemplo: esquina de casa"></label>
+<label class="w" for="su" id="lsu">Supervisor (opcional)<input id="su" maxlength="60" autocomplete="off"></label>
+<label for="rad" id="lrad">Avisar cuando esté a<select id="rad"><option value="200">200 metros</option><option value="1000" selected>1 kilómetro</option><option value="10000">10 kilómetros</option></select></label>
+<label for="cod" id="lcod">Código de acceso<input id="cod" type="text" autocomplete="off" autocapitalize="none" placeholder="Opcional por ahora"></label></div>
+<button class="dk" id="go">Empezar</button><p class="s">Al empezar, el celular pedirá permiso para usar su ubicación. Con código, la ubicación se comparte con los otros celulares de la prueba.</p></form>
+<div id="app" class="g" hidden>
+<div id="al" role="status">Sin camiones cerca.</div>
+<button class="big" id="shot">Tomar foto</button>
+<span><input type="file" id="file" class="fi" accept="image/*"><label for="file" class="pick" id="gal">Elegir de la galería</label></span>
+<form id="rep" class="card" hidden><img id="pv" alt="Foto tomada"><p id="rs" aria-live="polite"></p>
+<div class="two"><label for="pl">Placa<input id="pl" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="Escriba la placa"></label><label for="hr">Hora<input id="hr" maxlength="5"></label>
+<label for="fr">Frecuencia<input id="fr" value="02" maxlength="6" inputmode="numeric"></label><label for="co">Condición<select id="co"><option>CARGADA</option><option>VACÍA</option></select></label></div>
+<button class="dk" id="ok">Confirmar paso</button></form>
+<section class="g"><h2>Mapa</h2><div id="map"></div><p class="s" id="ms">Buscando su ubicación…</p></section>
+<section class="g"><h2>Avisos y reportes</h2><div id="msgs" class="g"></div></section>
+<div class="two"><button id="ts">Probar sonido y voz</button><button id="chg">Cambiar datos</button></div>
+</div>
+<p class="s">Demostración. Tome la foto solo con el vehículo detenido y desde un lugar seguro.<br>Ing. Claudio Frank Christian Rado Zuñiga · Proyecto Asistido por Inteligencia Artificial (Claude, Anthropic, Gemini y Google)</p>
+</main>
+<div id="cam" hidden><video id="vid" playsinline muted autoplay></video><div><button id="no">Cancelar</button><button id="snap" class="big">Capturar</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const API=''; // dirección del programa de Google (termina en /exec)
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const ls={get(k){try{return localStorage.getItem('cp_'+k)}catch{return null}},set(k,v){try{localStorage.setItem('cp_'+k,v)}catch{}}};
+const F=['rol','pt','su','rad','cod'];for(const k of F){const v=ls.get(k);if(v!=null&&v!=='')$(k).value=v}
+let ID=ls.get('id');if(!ID){ID=Math.random().toString(36).slice(2,12);ls.set('id',ID)}
+let me=null,on=false,desde=0,first=true,ac=null,stream=null,blob=null,b64='',msgs=[],trk={},map=null,mk={},busy=false,bad=0;
+const role=()=>+$('rol').value,hhmm=()=>new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false});
+const st=x=>$('st').textContent=x,linked=()=>API&&$('cod').value.trim();
+function fields(){const t=role()==0;for(const k of['lpt','lsu','lrad'])$(k).hidden=t}
+$('rol').onchange=fields;fields();
+
+// Sonido y voz
+const wake=()=>{try{ac??=new(self.AudioContext||self.webkitAudioContext)();if(ac.state=='suspended')ac.resume()}catch{}};
+addEventListener('pointerdown',wake,true);
+function beep(k){if(!ac)return;for(const[f,t,d]of k=='near'?[[980,0,.16],[980,.28,.16],[980,.56,.16]]:[[660,0,.28],[440,.32,.5]]){const o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime+.03+t;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(.7,a+.015);g.gain.setValueAtTime(.7,a+d-.03);g.gain.linearRampToValueAtTime(0,a+d);o.connect(g).connect(ac.destination);o.start(a);o.stop(a+d+.02)}}
+function say(x){const y=self.speechSynthesis;if(!y)return;y.cancel();const u=new SpeechSynthesisUtterance(x),v=y.getVoices().find(v=>/^es/i.test(v.lang));u.lang=v?.lang||'es-ES';if(v)u.voice=v;y.speak(u)}
+function alerta(k,x){$('al').className=k;$('al').textContent=x;beep(k);navigator.vibrate?.(k=='near'?[200,100,200,100,200]:[500]);setTimeout(()=>say(x),850)}
+$('ts').onclick=()=>{beep('near');setTimeout(()=>say('Prueba de voz. El camión está llegando.'),850)};
+
+// Mensajes
+function add(h,x,ph){msgs.unshift({h,x,ph,t:hhmm()});msgs=msgs.slice(0,30);$('msgs').innerHTML=msgs.map((m,i)=>`<article><b>${esc(m.t)} · ${esc(m.h)}</b><pre>${esc(m.x)}</pre>${m.ph?`<button data-w="${i}">Enviar por WhatsApp</button><button data-c="${i}">Copiar texto</button>`:''}</article>`).join('')}
+$('msgs').innerHTML='<p class="s">Aquí aparecerán los avisos de las otras patrullas y sus reportes.</p>';
+$('msgs').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const m=msgs[b.dataset.w??b.dataset.c];
+ if(b.dataset.c){try{await navigator.clipboard.writeText(m.x);b.textContent='Copiado'}catch{b.textContent='No se pudo copiar'}return}
+ const f=m.ph instanceof Blob?[new File([m.ph],'reporte.jpg',{type:'image/jpeg'})]:[];
+ try{if(f.length&&navigator.canShare?.({files:f})){await navigator.share({files:f,text:m.x});return}}catch(e){if(e.name=='AbortError')return}
+ open('https://wa.me/?text='+encodeURIComponent(m.x),'_blank','noopener')};
+
+// Cámara dentro de la página
+const stop=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true};
+$('shot').onclick=async()=>{
+ if(!navigator.mediaDevices?.getUserMedia){st('Este navegador no permite la cámara. Use Chrome o elija de la galería.');return}
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1440}}});$('vid').srcObject=stream;$('cam').hidden=false;await $('vid').play()}
+ catch(e){stop();st(e.name=='NotAllowedError'?'Falta el permiso de cámara. Toque el candado junto a la dirección y permita la cámara.':'No se pudo abrir la cámara. Elija la foto de la galería.')}
+};
+$('no').onclick=stop;
+$('snap').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;photo(v,v.videoWidth,v.videoHeight,true);stop()};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f);photo(b,b.width,b.height,false)}catch{st('Ese archivo no es una foto.')}};
+async function photo(src,w,h,live){
+ const k=Math.min(1,1800/Math.max(w,h)),c=document.createElement('canvas'),x=c.getContext('2d');c.width=w*k;c.height=h*k;x.drawImage(src,0,0,c.width,c.height);
+ b64=c.toDataURL('image/jpeg',.88).split(',')[1];$('hr').value=hhmm();
+ if(live){const s=Math.max(18,c.width/42),L=[new Date().toLocaleString('es-PE'),me?`${me.lat.toFixed(6)}, ${me.lon.toFixed(6)} ±${Math.round(me.acc)} m`:'Sin ubicación',$('pt').value.trim()].filter(Boolean);x.font=`600 ${s}px sans-serif`;x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,0,Math.max(...L.map(t=>x.measureText(t).width))+s*1.4,s*1.4*L.length+s*.6);x.fillStyle='#fff';L.forEach((t,i)=>x.fillText(t,s*.7,s*1.4*(i+1)))}
+ blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));if($('pv').src)URL.revokeObjectURL($('pv').src);$('pv').src=URL.createObjectURL(blob);
+ $('pl').value='';$('rep').hidden=false;$('rep').scrollIntoView();
+ if(!linked()){$('rs').textContent='Escriba la placa y revise los datos.';return}
+ $('rs').textContent='Leyendo la placa…';const my=b64,r=await call({accion:'leer',foto:b64});if(my!=b64)return;
+ if(r?.ok){if(!$('pl').value)$('pl').value=r.placa||'';$('rs').textContent=(r.placa?'Revise que la placa sea correcta.':'No se lee la placa; escríbala.')+(r.duda?' '+r.duda:'')}
+ else $('rs').textContent=r?.error=='limite'?'Se llegó al límite gratuito de lecturas de hoy. Escriba la placa.':'La lectura no está disponible. Escriba la placa.';
+}
+$('rep').onsubmit=async e=>{e.preventDefault();if(!blob)return;const n=role(),pl=$('pl').value.trim().toUpperCase()||'NO SE LEE',p=$('pt').value.trim()||'Patrulla '+n,ph=blob;
+ const x=`FREC. ${$('fr').value.trim()}\nCONDICIÓN: ${$('co').value}\nPLACA: ${pl}\nUBICACIÓN: ${p}${me?`\nCOORDENADAS: ${me.lat.toFixed(6)}, ${me.lon.toFixed(6)}`:''}\nHR. REPORTE: ${$('hr').value}\nSUPERVISOR: ${$('su').value.trim()||'Patrulla '+n}`;
+ $('ok').disabled=true;const r=linked()?await call({accion:'paso',n,punto:p,fr:$('fr').value.trim(),co:$('co').value,pl,su:$('su').value.trim(),lat:me?.lat,lon:me?.lon}):null;$('ok').disabled=false;
+ if(linked()&&!r?.ok){$('rs').textContent='No se pudo guardar. Revise la señal y vuelva a pulsar Confirmar paso.';return}
+ $('rep').hidden=true;blob=null;b64='';add('Reporte generado',x,ph);alerta('pass',r?'Paso confirmado. Se avisó a las otras patrullas.':'Paso confirmado.');$('al').scrollIntoView({block:'center'});
+};
+
+// Conexión con el programa de Google
+async function call(o){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),45000),r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...o,codigo:$('cod').value.trim(),de:ID}),signal:c.signal});clearTimeout(t);return await r.json()}catch{return null}}
+async function poll(){
+ if(!on||!linked()||busy)return;busy=true;
+ const r=await call({accion:'estado',desde,rol:role()?'patrulla':'camion',nombre:role()?'Patrulla '+role():'Camión de prueba',lat:me?.lat,lon:me?.lon});busy=false;if(!on)return;
+ if(!r?.ok){st(r?.error=='codigo'?'El código de acceso no es correcto. Pulse Cambiar datos.':++bad>1?'Sin conexión con los otros celulares. Reintentando…':$('st').textContent);return}
+ bad=0;const o=Object.entries(r.pos).filter(([k])=>k!=ID);st(`${role()?'Patrulla '+role():'Camión de prueba'} conectado. Otros celulares: ${o.length||'ninguno todavía'}.`);
+ for(const e of r.eventos){desde=Math.max(desde,e.id);if(first||e.de==ID||!role())continue;
+  const v=e.co=='CARGADA'?role()==e.n+1:role()==e.n-1,x=`El camión ya pasó por ${e.punto}.${v?' Viene hacia usted.':''}`;add('El camión ya pasó por '+e.punto,`FREC. ${e.fr} · ${e.co}\nPLACA: ${e.pl}\nHora: ${e.hora}${v?'\nViene hacia usted. Prepárese en un lugar seguro.':''}`);alerta('pass',x)}
+ first=false;for(const[k,p]of o){pin(k,p.lat,p.lon,p.nombre,p.rol=='camion');if(p.rol=='camion'&&role())cerca(k,p)}
+ for(const k in mk)if(k!='yo'&&!r.pos[k]){mk[k].remove();delete mk[k]}
+}
+const metros=(a,b)=>{const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371000};
+function cerca(k,p){if(!me)return;const d=metros(me,p),R=+$('rad').value,s=trk[k]??={near:false,min:1e9,done:false};
+ if(!s.near&&!s.done&&d<=R){s.near=true;s.min=d;alerta('near','Atención. El camión está llegando a su punto.');add('El camión está llegando',`Está a ${Math.round(d)} metros de su punto.`)}
+ if(s.near){s.min=Math.min(s.min,d);if(s.min<=Math.max(60,R*.5)&&d>s.min+Math.max(50,R*.2)){s.near=false;s.done=true;alerta('pass','El camión ya pasó por su punto. Confirme con la foto.');add('El camión ya pasó','Pasó por su punto según el GPS. Confirme con la foto.')}}
+ if(d>R*1.3){s.near=false;s.done=false;s.min=1e9}}
+
+// Mapa y ubicación
+function pin(k,a,o,t,truck){if(!map)return;if(mk[k])mk[k].setLatLng([a,o]);else{mk[k]=L.circleMarker([a,o],{radius:truck?11:9,color:'#1b1a1c',weight:3,fillColor:truck?'#f7c600':k=='yo'?'#14538f':'#fff',fillOpacity:1}).addTo(map).bindTooltip(esc(t),{permanent:true,direction:'top',offset:[0,-10]});const b=L.latLngBounds(Object.values(mk).map(m=>m.getLatLng()));map.fitBounds(b.pad(.35),{maxZoom:16})}}
+function gps(){if(!navigator.geolocation){$('ms').textContent='Este celular no da su ubicación.';return}
+ navigator.geolocation.watchPosition(p=>{me={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};$('ms').textContent=`Su ubicación tiene un margen de ${Math.round(me.acc)} metros.`;pin('yo',me.lat,me.lon,'Usted',!role())},e=>{$('ms').textContent=e.code==1?'Falta el permiso de ubicación. Toque el candado junto a la dirección y permítalo.':'Todavía no hay señal de GPS.'},{enableHighAccuracy:true,maximumAge:5000,timeout:30000})}
+let ready=false;
+$('setup').onsubmit=async e=>{e.preventDefault();for(const k of F)ls.set(k,$(k).value.trim());$('setup').hidden=true;$('app').hidden=false;on=true;first=true;trk={};
+ const t=!role();for(const k of['shot','gal','al'])$(k).hidden=t;
+ st(linked()?'Conectando…':'Este celular trabaja solo: sin código no se conecta con los otros.');
+ if(!ready){ready=true;if(self.L){map=L.map('map').setView([-18.013,-70.25],13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map)}else $('map').textContent='El mapa no cargó.';gps();setInterval(poll,7000);
+  const w=()=>navigator.wakeLock?.request('screen').catch(()=>{});w();document.addEventListener('visibilitychange',()=>{if(!document.hidden){w();poll()}})}
+ map?.invalidateSize();poll()};
+$('chg').onclick=()=>{on=false;$('setup').hidden=false;$('app').hidden=true};
+}
+</script></body></html>
