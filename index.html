@@ -33,7 +33,7 @@ article{background:var(--panel);border:1px solid var(--line);border-radius:10px;
 <label class="w" for="pt" id="lpt">Punto (se reconoce solo si ya está guardado)<input id="pt" maxlength="40" placeholder="Por ejemplo: esquina de casa"></label>
 <label class="w" for="su" id="lsu">Supervisor (opcional)<input id="su" maxlength="60" autocomplete="off"></label>
 <label for="rad" id="lrad">Avisar desde<select id="rad"><option value="10000">10 km, cada km</option><option value="1000">1 km, cada 100 m</option></select></label>
-<label for="cod" id="lcod">Código de acceso<input id="cod" type="text" autocomplete="off" autocapitalize="none" placeholder="Opcional por ahora"></label></div>
+<label for="cod" id="lcod">Código de acceso<input id="cod" type="text" autocomplete="off" autocapitalize="none" placeholder="Para conectarse"></label></div>
 <button class="dk" id="go">Empezar</button><p class="s">Al empezar, el celular pedirá permiso para usar su ubicación. Con código, la ubicación se comparte con los otros celulares de la prueba.</p></form>
 <div id="app" class="g" hidden>
 <div id="al" role="status">Sin camiones cerca.</div>
@@ -53,7 +53,7 @@ article{background:var(--panel);border:1px solid var(--line);border-radius:10px;
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const API=''; // dirección del programa de Google (termina en /exec)
+const API='https://script.google.com/macros/s/AKfycbxzibNZj8GZk3VviQT6A-7ggXhleuDZVqKp33thI3OFBTc-Stpo6Bam_bacja6AnaVu/exec'; // dirección del programa de Google (termina en /exec)
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const ls={get(k){try{return localStorage.getItem('cp_'+k)}catch{return null}},set(k,v){try{localStorage.setItem('cp_'+k,v)}catch{}}};
 for(let i=5;i<10;i++)$('rol').insertBefore(new Option('Patrulla '+i,i),$('rol').lastElementChild);
